@@ -1,0 +1,890 @@
+{
+  "info": {
+    "name": "SmartCode Scheduler API",
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "description": "Full test suite for Trigger management, Ad-hoc Job control, and Holiday Calendar endpoints.\n\n**Setup:**\n1. Set the `baseUrl` variable to your server (default: http://localhost:8080)\n2. Set `authToken` to a valid Bearer token (if auth is enabled)\n3. Run the `Create Cron Trigger` or `Create Simple Trigger` request first so other tests have data to work with\n\n**Folders:**\n- Trigger CRUD\n- Trigger State Control (pause / resume / cancel)\n- Ad-hoc Job Control (start / stop by jobName+jobGroup)\n- Trigger-based Ad-hoc (start / stop by triggerName+triggerGroup)\n- Execution History\n- Holiday Calendar",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",      "value": "http://localhost:8080",  "type": "string" },
+    { "key": "authToken",    "value": "YOUR_BEARER_TOKEN_HERE", "type": "string" },
+    { "key": "triggerName",  "value": "myTrigger",              "type": "string" },
+    { "key": "triggerGroup", "value": "myGroup",                "type": "string" },
+    { "key": "jobName",      "value": "myJob",                  "type": "string" },
+    { "key": "jobGroup",     "value": "myGroup",                "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{authToken}}", "type": "string" }]
+  },
+  "item": [
+
+    {
+      "name": "1 - Trigger CRUD",
+      "item": [
+
+        {
+          "name": "Create Cron Trigger",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/scheduler/triggers", "host": ["{{baseUrl}}"], "path": ["scheduler","triggers"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"{{jobName}}\",\n  \"jobGroup\": \"{{jobGroup}}\",\n  \"triggerName\": \"{{triggerName}}\",\n  \"triggerGroup\": \"{{triggerGroup}}\",\n  \"triggerType\": \"Cron\",\n  \"cronExpression\": \"0 0 9 ? * FRI\",\n  \"triggerDescription\": \"Runs every Friday at 9am\",\n  \"triggerMapData\": {\n    \"env\": \"production\",\n    \"retries\": \"3\"\n  }\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has triggerName', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.triggerName).to.eql(pm.collectionVariables.get('triggerName'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Create Simple Trigger",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/scheduler/triggers", "host": ["{{baseUrl}}"], "path": ["scheduler","triggers"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"{{jobName}}\",\n  \"jobGroup\": \"{{jobGroup}}\",\n  \"triggerName\": \"simpleTrigger\",\n  \"triggerGroup\": \"{{triggerGroup}}\",\n  \"triggerType\": \"Simple\",\n  \"repeatInterval\": 60,\n  \"repeatCount\": 5,\n  \"repeatIndefinite\": false,\n  \"triggerDescription\": \"Runs every 60 seconds, 5 times\",\n  \"triggerMapData\": {\n    \"mode\": \"batch\"\n  }\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Get Trigger by Name and Group",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns correct trigger', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.triggerName).to.eql(pm.collectionVariables.get('triggerName'));",
+                  "  pm.expect(b.triggerGroup).to.eql(pm.collectionVariables.get('triggerGroup'));",
+                  "  pm.expect(b).to.have.property('triggerState');",
+                  "  pm.expect(b).to.have.property('triggerType');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Get Trigger - Not Found (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/nonExistentTrigger/nonExistentGroup",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","nonExistentTrigger","nonExistentGroup"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List All Triggers (no filter)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers?offset=0&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers"],
+              "query": [
+                { "key": "offset", "value": "0" },
+                { "key": "limit",  "value": "10" }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List All Triggers (search by triggerName contains)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers?offset=0&limit=10&search={\"type\":1,\"value\":\"myTrigger\",\"operator\":\"contains\"}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers"],
+              "query": [
+                { "key": "offset", "value": "0" },
+                { "key": "limit",  "value": "10" },
+                { "key": "search", "value": "{\"type\":1,\"value\":\"myTrigger\",\"operator\":\"contains\"}" }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "List All Trigger Groups",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/getTriggerGroups",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","getTriggerGroups"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array of strings', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Update Cron Trigger (change cron expression)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"triggerType\": \"Cron\",\n  \"cronExpression\": \"0 0 10 ? * MON-FRI\",\n  \"triggerDescription\": \"Updated: runs weekdays at 10am\",\n  \"triggerMapData\": {\n    \"env\": \"production\",\n    \"retries\": \"5\"\n  }\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response confirms update', () => {",
+                  "  pm.expect(pm.response.text()).to.include('Trigger Updation Status true');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Update Simple Trigger (change interval)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/simpleTrigger/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","simpleTrigger","{{triggerGroup}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"triggerType\": \"Simple\",\n  \"repeatInterval\": 120,\n  \"repeatIndefinite\": true,\n  \"triggerDescription\": \"Updated: runs every 2 minutes indefinitely\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "2 - Trigger State Control",
+      "item": [
+
+        {
+          "name": "Pause Trigger",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/pauseTrigger/{{triggerName}}/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","pauseTrigger","{{triggerName}}","{{triggerGroup}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns true', () => pm.expect(pm.response.json()).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Resume Trigger",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/resumeTrigger/{{triggerName}}/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","resumeTrigger","{{triggerName}}","{{triggerGroup}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns true', () => pm.expect(pm.response.json()).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Pause Trigger - Not Found (404)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/pauseTrigger/ghost/group",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","pauseTrigger","ghost","group"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Delete (Cancel) Trigger",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/simpleTrigger/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","simpleTrigger","{{triggerGroup}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns true', () => pm.expect(pm.response.json()).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Delete Trigger - Not Found (404)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/ghost/group",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","ghost","group"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "3 - Ad-hoc Job Control (by jobName + jobGroup)",
+      "description": "UI passes jobName and jobGroup directly. Job and trigger must already exist in Quartz tables.",
+      "item": [
+
+        {
+          "name": "Start Job Ad-hoc (no extra data)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/startJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","startJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"{{jobName}}\",\n  \"jobGroup\": \"{{jobGroup}}\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response confirms job fired', () => {",
+                  "  pm.expect(pm.response.text()).to.include('started ad-hoc successfully');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Start Job Ad-hoc (with runtime jobDataMap)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/startJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","startJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"{{jobName}}\",\n  \"jobGroup\": \"{{jobGroup}}\",\n  \"jobDataMap\": {\n    \"reportDate\": \"2025-01-01\",\n    \"sendEmail\": \"true\",\n    \"overrideMode\": \"full\"\n  }\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Start Job Ad-hoc - Job Not Found (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/startJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","startJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"ghostJob\",\n  \"jobGroup\": \"ghostGroup\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Start Job Ad-hoc - Missing jobName (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/startJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","startJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobGroup\": \"{{jobGroup}}\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400 (validation error)', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Stop Job Ad-hoc (interrupt running instance)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/stopJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","stopJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"{{jobName}}\",\n  \"jobGroup\": \"{{jobGroup}}\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 409', () => {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Interrupt signal sent', () => {",
+                  "    pm.expect(pm.response.text()).to.include('interrupt signal sent');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test('409 explains reason', () => {",
+                  "    pm.expect(pm.response.text()).to.satisfy(t =>",
+                  "      t.includes('no running instance') || t.includes('InterruptableJob'));",
+                  "  });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Stop Job Ad-hoc - Job Not Found (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/stopJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","stopJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"ghostJob\",\n  \"jobGroup\": \"ghostGroup\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 409 (not running / not found)', () => pm.response.to.have.status(409));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "4 - Trigger-based Ad-hoc (by triggerName + triggerGroup)",
+      "description": "Alternative ad-hoc fire/stop routed via the trigger rather than directly by jobName.",
+      "item": [
+
+        {
+          "name": "Trigger Job Now (no extra data)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}/triggerNow",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}","triggerNow"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": ""
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Confirms ad-hoc fire', () => {",
+                  "  pm.expect(pm.response.text()).to.include('fired ad-hoc');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Trigger Job Now (with runtime data)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}/triggerNow",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}","triggerNow"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobDataMap\": {\n    \"batchId\": \"BATCH-001\",\n    \"dryRun\": \"false\"\n  }\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Trigger Job Now - Not Found (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/ghost/group/triggerNow",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","ghost","group","triggerNow"]
+            },
+            "body": { "mode": "raw", "raw": "" }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Stop Job Now (via trigger)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}/stopNow",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}","stopNow"]
+            },
+            "body": { "mode": "raw", "raw": "" }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 409', () => {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "5 - Execution History",
+      "item": [
+
+        {
+          "name": "Get Execution History by Trigger",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}/jobExecutionHistory",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}","jobExecutionHistory"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "const records = pm.response.json();",
+                  "if (records.length > 0) {",
+                  "  pm.test('First record has expected fields', () => {",
+                  "    const r = records[0];",
+                  "    pm.expect(r).to.have.all.keys('id','jobName','jobGroup','triggerName',",
+                  "      'triggerGroup','jobStatus','firedTime','finishedTime','duration');",
+                  "  });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Get Execution History - Not Found (400)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/ghost/group/jobExecutionHistory",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","ghost","group","jobExecutionHistory"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 (empty list) or error', () => {",
+                  "  pm.expect([200, 400, 404]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "name": "6 - Holiday Calendar",
+      "description": "Validates the HolidayAwareTriggerListener behaviour. These are observation tests — fire a job on a holiday date and confirm the listener vetoes and reschedules it.",
+      "item": [
+
+        {
+          "name": "Start Job On Holiday Date (listener should reschedule)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/startJob",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","startJob"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobName\": \"{{jobName}}\",\n  \"jobGroup\": \"{{jobGroup}}\",\n  \"jobDataMap\": {\n    \"note\": \"Fired on a holiday - listener should reschedule this\"\n  }\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// The HTTP call itself succeeds (200) — the holiday logic runs",
+                  "// inside Quartz before job execution, not before the API call.",
+                  "pm.test('API call accepted (200)', () => pm.response.to.have.status(200));",
+                  "",
+                  "// To verify rescheduling: fetch the trigger and check nextFireTime",
+                  "// has been moved to the adjusted business day (manual verification).",
+                  "pm.test('Response confirms job fired ad-hoc', () => {",
+                  "  pm.expect(pm.response.text()).to.include('started ad-hoc successfully');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+
+        {
+          "name": "Verify Trigger Rescheduled After Holiday Veto",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/scheduler/triggers/{{triggerName}}/{{triggerGroup}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduler","triggers","{{triggerName}}","{{triggerGroup}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('nextExecutionTime is populated', () => {",
+                  "  pm.expect(body.nextExecutionTime).to.not.be.null;",
+                  "});",
+                  "",
+                  "// Manual check: nextExecutionTime should NOT be a federal holiday.",
+                  "// Holidays 2025: Jan 1, Jan 20, Feb 17, May 26, Jun 19,",
+                  "//   Jul 4, Sep 1, Oct 13, Nov 11, Nov 27, Dec 25",
+                  "const federalHolidays2025 = [",
+                  "  '2025-01-01','2025-01-20','2025-02-17','2025-05-26','2025-06-19',",
+                  "  '2025-07-04','2025-09-01','2025-10-13','2025-11-11','2025-11-27','2025-12-25'",
+                  "];",
+                  "if (body.nextExecutionTime) {",
+                  "  const next = body.nextExecutionTime.substring(0, 10);",
+                  "  pm.test('Next execution is not a known federal holiday', () => {",
+                  "    pm.expect(federalHolidays2025).to.not.include(next);",
+                  "  });",
+                  "  const dayOfWeek = new Date(next).getDay();",
+                  "  pm.test('Next execution is not a weekend', () => {",
+                  "    pm.expect(dayOfWeek).to.not.equal(0); // Sunday",
+                  "    pm.expect(dayOfWeek).to.not.equal(6); // Saturday",
+                  "  });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+
+  ]
+}

@@ -1,0 +1,248 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: smartcode-scheduler
+
+  # ============================================================
+  # DataSource — PostgreSQL (primary)
+  # ============================================================
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:scheduler_db}
+    username: ${DB_USERNAME:scheduler_user}
+    password: ${DB_PASSWORD:changeme}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: SchedulerHikariPool
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 30000
+      connection-timeout: 20000
+      max-lifetime: 1800000
+
+  # ============================================================
+  # JPA / Hibernate
+  # ============================================================
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate          # Liquibase manages schema — do NOT use create/update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: public
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  # ============================================================
+  # Liquibase
+  # ============================================================
+  liquibase:
+    enabled: false
+    change-log: classpath:db/changelog/db.changelog-auth.xml
+    default-schema: public
+
+  # ============================================================
+  # Mail
+  # ============================================================
+  mail:
+    host: ${MAIL_HOST:smtp.office365.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:no-reply@smartcode.com}
+    password: ${MAIL_PASSWORD:changeme}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+        transport:
+          protocol: smtp
+
+  # ============================================================
+  # OAuth2 Resource Server — Azure AD / Managed Identity
+  # ============================================================
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID}/v2.0
+          jwk-set-uri: https://login.microsoftonline.com/${AZURE_TENANT_ID}/discovery/v2.0/keys
+
+# ============================================================
+# Azure AD — Managed Identity
+# ============================================================
+azure:
+  tenant-id: ${AZURE_TENANT_ID:changeme}
+  client-id: ${AZURE_CLIENT_ID:changeme}
+
+# ============================================================
+# API Key Authentication
+# ============================================================
+api:
+  key: ${API_KEY:changeme-local-dev-only}
+
+# ============================================================
+# Quartz Scheduler
+# ============================================================
+quartz:
+  scheduler-name: SmartcodeScheduler
+  instance-id: AUTO
+  thread-pool:
+    thread-count: 10
+  job-store:
+    class: org.quartz.impl.jdbcjobstore.JobStoreTX
+    driver-delegate-class: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
+    table-prefix: QRTZ_
+    is-clustered: false
+    data-source: quartzDataSource
+    use-properties: false
+
+# ============================================================
+# Actuator
+# ============================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      show-components: when-authorized
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: smartcode-scheduler
+    version: 0.0.1
+    description: Job Scheduler Module
+
+# ============================================================
+# SpringDoc / Swagger UI
+# ============================================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+  show-actuator: false
+
+# ============================================================
+# JaVers Auditing
+# ============================================================
+javers:
+  audit-instances-on-commit: true
+  new-object-snapshot: true
+  algorithm: SIMPLE
+  packagesToScan: com.smartcode.scheduler
+
+# ============================================================
+# Smartcode — Pagination defaults
+# ============================================================
+smartcode:
+  offset-default: "0"
+  limit-default: "20"
+
+# ============================================================
+# Logging
+# ============================================================
+logging:
+  level:
+    root: INFO
+    com.smartcode.scheduler: DEBUG
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql: WARN
+    org.quartz: INFO
+    org.liquibase: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/smartcode-scheduler.log
+    max-size: 10MB
+    max-history: 30
+
+---
+# ============================================================
+# Profile: local
+# ============================================================
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:mem:scheduler_local;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  liquibase:
+    enabled: false
+
+logging:
+  level:
+    com.smartcode.scheduler: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: DEBUG
+
+---
+# ============================================================
+# Profile: test
+# ============================================================
+spring:
+  config:
+    activate:
+      on-profile: test
+  datasource:
+    url: jdbc:tc:postgresql:15:///scheduler_test   # Testcontainers JDBC URL
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  liquibase:
+    enabled: true
+
+---
+# ============================================================
+# Profile: prod
+# ============================================================
+spring:
+  config:
+    activate:
+      on-profile: prod
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+
+logging:
+  level:
+    root: WARN
+    com.smartcode.scheduler: INFO
+    org.springframework.security: WARN
