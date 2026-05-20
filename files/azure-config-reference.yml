@@ -1,0 +1,95 @@
+# ════════════════════════════════════════════════════════════════════════════
+# application.yml — Azure Key Vault + Token configuration
+# ════════════════════════════════════════════════════════════════════════════
+
+scheduler:
+  azure:
+    key-vault:
+      # Full URI of your Azure Key Vault
+      url: https://my-scheduler-vault.vault.azure.net/
+
+      # Names of secrets stored in Key Vault
+      # (the values of these secrets are the actual clientId / clientSecret / tenantId)
+      client-id-secret-name: scheduler-client-id
+      client-secret-secret-name: scheduler-client-secret
+      tenant-id-secret-name: scheduler-tenant-id
+
+    token:
+      # OAuth2 scope — use "https://<resource>/.default" for client-credentials flow
+      # Examples:
+      #   Microsoft Graph          → https://graph.microsoft.com/.default
+      #   Custom API registered    → api://<your-app-id>/.default
+      scope: https://graph.microsoft.com/.default
+
+      # Seconds to keep a cached token before fetching a new one.
+      # Azure AD tokens expire in 3600 s; 3300 gives a 5-minute safety buffer.
+      cache-expiry-seconds: 3300
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# Local development override (application-local.yml)
+# ════════════════════════════════════════════════════════════════════════════
+# When running locally, DefaultAzureCredential uses your `az login` session.
+# No extra config needed — just run:  az login
+#
+# Alternatively, set env vars to use a service principal directly:
+#   AZURE_CLIENT_ID     = <sp client id>
+#   AZURE_CLIENT_SECRET = <sp client secret>
+#   AZURE_TENANT_ID     = <tenant id>
+# ════════════════════════════════════════════════════════════════════════════
+
+
+---
+# ════════════════════════════════════════════════════════════════════════════
+# pom.xml dependencies to add
+# ════════════════════════════════════════════════════════════════════════════
+#
+# <!-- Azure Key Vault SDK -->
+# <dependency>
+#   <groupId>com.azure</groupId>
+#   <artifactId>azure-security-keyvault-secrets</artifactId>
+#   <version>4.8.2</version>
+# </dependency>
+#
+# <!-- Azure Identity (DefaultAzureCredential, ManagedIdentityCredential, etc.) -->
+# <dependency>
+#   <groupId>com.azure</groupId>
+#   <artifactId>azure-identity</artifactId>
+#   <version>1.12.1</version>
+# </dependency>
+#
+# <!-- Spring Web (RestTemplate for AAD token endpoint call) -->
+# <!-- Already present in most Spring Boot projects via spring-boot-starter-web -->
+# <dependency>
+#   <groupId>org.springframework.boot</groupId>
+#   <artifactId>spring-boot-starter-web</artifactId>
+# </dependency>
+# ════════════════════════════════════════════════════════════════════════════
+
+
+---
+# ════════════════════════════════════════════════════════════════════════════
+# Key Vault secrets to create (one-time setup via Azure CLI)
+# ════════════════════════════════════════════════════════════════════════════
+#
+# az keyvault secret set \
+#   --vault-name my-scheduler-vault \
+#   --name scheduler-client-id \
+#   --value "<your-service-principal-client-id>"
+#
+# az keyvault secret set \
+#   --vault-name my-scheduler-vault \
+#   --name scheduler-client-secret \
+#   --value "<your-service-principal-client-secret>"
+#
+# az keyvault secret set \
+#   --vault-name my-scheduler-vault \
+#   --name scheduler-tenant-id \
+#   --value "<your-azure-tenant-id>"
+#
+# Grant the app / Managed Identity access to read secrets:
+# az keyvault set-policy \
+#   --name my-scheduler-vault \
+#   --spn <app-service-principal-or-managed-identity-object-id> \
+#   --secret-permissions get list
+# ════════════════════════════════════════════════════════════════════════════
