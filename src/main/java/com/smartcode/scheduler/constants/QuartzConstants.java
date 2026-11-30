@@ -8,5 +8,6 @@ public class QuartzConstants {
 	public static final String SIMPLE_TRIGGER = "Simple";
 	public static final String QUARTZ_PROPERTIES ="quartz.properties";
     
+	public static final String TIME_ZONE="UTC";
 }
 

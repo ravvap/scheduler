@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 import org.quartz.CronScheduleBuilder;
 import org.quartz.CronTrigger;
@@ -860,11 +861,15 @@ public class TriggerAppService implements ITriggerAppService {
 	{
 		Trigger trigger;
 		TriggerBuilder triggerBuilder;
+		
+		CronScheduleBuilder cronSchedule = CronScheduleBuilder.cronSchedule(obj.getCronExpression())
+			    .inTimeZone(TimeZone.getTimeZone(QuartzConstants.TIME_ZONE)) 
+			    .withMisfireHandlingInstructionFireAndProceed(); // Define how to handle misfires TODO
+		
 		if (obj.getCronExpression() != null) {                   	
 			trigger = getScheduler().getTrigger(triggerKey);
 			triggerBuilder = trigger.getTriggerBuilder();
-			trigger = triggerBuilder.withSchedule(CronScheduleBuilder
-					.cronSchedule(obj.getCronExpression()))
+			trigger = triggerBuilder.withSchedule(cronSchedule)
 					.build();
 
 			getScheduler().rescheduleJob(triggerKey, trigger);
@@ -923,6 +928,11 @@ public class TriggerAppService implements ITriggerAppService {
 	//CronTrigger
 	protected Trigger createCronTrigger(CreateTriggerInput obj, JobDetail jobDetail)
 	{
+		
+		// Example: Force UTC to avoid DST shifts entirely, or accept a timezone parameter
+		CronScheduleBuilder cronSchedule = CronScheduleBuilder.cronSchedule(obj.getCronExpression())
+		    .inTimeZone(TimeZone.getTimeZone("UTC")) // Or your desired TimeZone
+		    .withMisfireHandlingInstructionFireAndProceed(); // Define how to handle misfires
 
 		if(obj.getCronExpression() == null)
 		{
@@ -942,7 +952,7 @@ public class TriggerAppService implements ITriggerAppService {
 						.withIdentity(obj.getTriggerName(), obj.getTriggerGroup())
 						.withDescription(obj.getTriggerDescription())
 						.startAt(obj.getStartTime()).endAt(obj.getEndTime())
-						.withSchedule(CronScheduleBuilder.cronSchedule(obj.getCronExpression()))
+						.withSchedule(cronSchedule)
 						.build();
 			}
 			else
@@ -951,7 +961,7 @@ public class TriggerAppService implements ITriggerAppService {
 						.withIdentity(obj.getTriggerName(), obj.getTriggerGroup())
 						.withDescription(obj.getTriggerDescription())
 						.startAt(obj.getStartTime())
-						.withSchedule(CronScheduleBuilder.cronSchedule(obj.getCronExpression()))
+						.withSchedule(cronSchedule)
 						.build();
 			}
 		}

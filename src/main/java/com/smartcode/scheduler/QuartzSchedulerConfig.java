@@ -6,12 +6,13 @@ import java.util.Properties;
 import org.quartz.spi.JobFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.smartcode.scheduler.domain.model.JobsListener;
 
 @Configuration
@@ -29,7 +30,7 @@ public class QuartzSchedulerConfig {
 
 	@Bean
 	public JobFactory jobFactory() {
-		AutowiringSpringBeanJobFactory jobFactory = new  AutowiringSpringBeanJobFactory();
+		AutowiringSpringBeanJobFactory jobFactory = new AutowiringSpringBeanJobFactory();
 		jobFactory.setApplicationContext(applicationContext);
 		return jobFactory;
 	}
